@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CHOTA Forecasting | Premium Village Weather Portal</title>
+  <meta name="description" content="CHOTA Forecasting - Your Village. Your Weather. Anytime. Real-time weather, hourly/weekly forecasts, air quality analytics, and interactive radar centered on Angallu Village.">
+  <meta name="theme-color" content="#0f172a">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/png" href="https://cdn-icons-png.flaticon.com/512/1163/1163736.png">
+
+  <!-- Google Fonts & Font Awesome Icons -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+  <!-- Leaflet Map CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+
+  <!-- Core App Stylesheet -->
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- Background Dynamic Weather Effects Canvas -->
+  <canvas id="weather-canvas"></canvas>
+
+  <!-- Interactive Cursor Glow overlay -->
+  <div id="cursor-glow"></div>
+
+  <!-- Loading Backdrop -->
+  <div id="loading-overlay" class="loading-overlay">
+    <div class="spinner"></div>
+    <p style="font-family: 'Poppins'; color: #f8fafc; font-weight: 500;">Fetching live atmospheric data...</p>
+  </div>
+
+  <!-- Navigation frosted bar -->
+  <header>
+    <div class="glass-container nav-bar">
+      <a href="#" class="logo">
+        <i class="fa-solid fa-cloud-sun-rain logo-icon"></i>
+        <div class="logo-text">
+          <span class="brand-name">CHOTA</span>
+          <span id="brand-tagline" class="brand-tagline">Your Village. Your Weather. Anytime.</span>
+        </div>
+      </a>
+
+      <!-- Desktop Navigation links -->
+      <nav>
+        <ul id="nav-menu" class="nav-menu">
+          <li><a href="#" class="nav-link active" data-lang-key="navHome">Home</a></li>
+          <li><a href="#forecast-section" class="nav-link" data-lang-key="navForecast">Forecast</a></li>
+          <li><a href="#analytics-section" class="nav-link" data-lang-key="navMaps">Maps</a></li>
+          <li><a href="#analytics-section" class="nav-link" data-lang-key="navRadar">Radar</a></li>
+          <li><a href="#air-quality-section" class="nav-link" data-lang-key="navAirQuality">Air Quality</a></li>
+          <li><a href="#about-section" class="nav-link" data-lang-key="navAbout">About</a></li>
+          <li><a href="#contact-section" class="nav-link" data-lang-key="navContact">Contact</a></li>
+        </ul>
+      </nav>
+
+      <!-- Navigation actions -->
+      <div class="nav-actions">
+        <!-- Search bar -->
+        <form id="search-form" class="search-box">
+          <input type="text" id="search-input" class="search-input" placeholder="Search location (e.g. Angallu)...">
+          <button type="button" id="voice-search-btn" class="voice-btn" title="Voice Search"><i class="fa-solid fa-microphone"></i></button>
+          <button type="submit" class="search-btn" title="Search"><i class="fa-solid fa-magnifying-glass"></i></button>
+        </form>
+
+        <!-- Location GPS button -->
+        <button id="geolocation-btn" class="btn-icon" title="My GPS Location"><i class="fa-solid fa-location-crosshairs"></i></button>
+
+        <!-- Favorites toggle button -->
+        <button id="fav-drawer-toggle" class="btn-icon" title="Favorites"><i class="fa-solid fa-heart"></i></button>
+
+        <!-- Language Switcher -->
+        <select id="lang-select" class="btn-icon" style="width: auto; border-radius: 8px; font-weight: 500; font-size: 0.8rem; padding: 0 0.5rem; background: var(--card-bg);" title="Change Language">
+          <option value="en">EN</option>
+          <option value="te">తెలుగు</option>
+          <option value="hi">हिंदी</option>
+        </select>
+
+        <!-- Theme toggle button -->
+        <button id="theme-toggle-btn" class="btn-icon" title="Toggle Theme"><i class="fa-solid fa-sun"></i></button>
+
+        <!-- Hamburger for Mobile devices -->
+        <button id="hamburger-btn" class="hamburger" aria-label="Toggle navigation menu">
+          <span></span>
+          <span></span>
+          <span></span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main weather layout wrapper (captured for pdf report) -->
+  <main id="weather-report-capture" class="glass-container" style="padding-top: 1.5rem; padding-bottom: 2rem;">
+    
+    <!-- Emergency Warning Alert Banner -->
+    <div id="alert-banner" class="alert-banner">
+      <div class="alert-content">
+        <i class="fa-solid fa-triangle-exclamation" style="font-size: 1.2rem;"></i>
+        <span id="alert-text">Warning: Heavy Rain and Thunderstorm forecasted.</span>
+      </div>
+      <button id="alert-close-btn" class="alert-close"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+
+    <!-- Hero Section -->
+    <section class="hero-section">
+      <div class="hero-layout">
+        
+        <!-- Dashboard Card (Left) -->
+        <div class="glass-card main-dashboard">
+          <div class="dashboard-header">
+            <div class="location-info">
+              <h1 id="location-name">Angallu Village</h1>
+              <div id="location-region" class="location-details">
+                Madanapalle, Andhra Pradesh, India
+              </div>
+            </div>
+            
+            <div class="live-time-card">
+              <div id="digital-clock" class="digital-clock">00:00:00 AM</div>
+              <div id="date-string" class="date-string">Saturday, July 4, 2026</div>
+            </div>
+          </div>
+
+          <!-- Major temperature node -->
+          <div class="current-weather-display">
+            <div class="temp-huge-container">
+              <span id="temp-huge" class="temp-huge">--</span>
+              <span class="temp-degree">°C</span>
+            </div>
+            <div class="weather-illustration-container">
+              <div id="weather-icon-container" class="weather-icon-lottie">
+                <!-- SVG Icon inserted dynamically -->
+              </div>
+              <span id="condition-text" class="condition-text">Loading...</span>
+              <span class="feels-like"><span data-lang-key="feelsLike">Feels Like</span>: <span id="feels-like-val">--</span>°C</span>
+            </div>
+          </div>
+
+          <div class="dashboard-footer">
+            <button id="fav-current-toggle" class="favorite-toggle">
+              <i class="fa-regular fa-heart"></i>
+              <span data-lang-key="addFav">Add to Favorites</span>
+            </button>
+            
+            <!-- Share Options & PDF download buttons -->
+            <div style="display:flex; gap:0.5rem; position:relative;">
+              <button id="share-btn" class="favorite-toggle" style="margin-right: 1rem;"><i class="fa-solid fa-share-nodes"></i> Share</button>
+              <div id="share-popover" class="share-popover">
+                <button class="share-option" onclick="navigator.clipboard.writeText(window.location.href); alert('Link copied to clipboard!');"><i class="fa-regular fa-copy"></i> Copy Link</button>
+                <button class="share-option" onclick="window.open('https://twitter.com/intent/tweet?text=' + encodeURIComponent('Checking weather on CHOTA Forecasting: ' + window.location.href));"><i class="fa-brands fa-twitter"></i> Twitter / X</button>
+                <button class="share-option" onclick="window.open('https://api.whatsapp.com/send?text=' + encodeURIComponent('Check out the weather for Angallu on CHOTA Forecasting: ' + window.location.href));"><i class="fa-brands fa-whatsapp"></i> WhatsApp</button>
+              </div>
+
+              <button id="download-pdf-btn" class="favorite-toggle" style="color:var(--accent);"><i class="fa-solid fa-file-pdf"></i> <span data-lang-key="downloadReport">Download PDF Report</span></button>
+            </div>
+
+            <div>
+              <span>Last updated: </span><span id="last-updated-time">--</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Astronomy Info & Coordinates Card (Right) -->
+        <div class="glass-card astro-card">
+          <div class="astro-title">
+            <i class="fa-solid fa-circle-half-stroke"></i> Celestial Astronomy & Solar Cycles
+          </div>
+          
+          <div class="astro-grid">
+            <div class="astro-item">
+              <i class="fa-solid fa-sun-rising astro-item-icon"></i>
+              <div class="astro-time-box">
+                <span class="astro-label">Sunrise</span>
+                <span id="val-sunrise" class="astro-val">--</span>
+              </div>
+            </div>
+
+            <div class="astro-item">
+              <i class="fa-solid fa-sun-dust astro-item-icon" style="color:#ea580c;"></i>
+              <div class="astro-time-box">
+                <span class="astro-label">Sunset</span>
+                <span id="val-sunset" class="astro-val">--</span>
+              </div>
+            </div>
+
+            <div class="astro-item">
+              <i class="fa-solid fa-moon astro-item-icon moon"></i>
+              <div class="astro-time-box">
+                <span class="astro-label">Moonrise</span>
+                <span id="val-moonrise" class="astro-val">--</span>
+              </div>
+            </div>
+
+            <div class="astro-item">
+              <i class="fa-solid fa-moon-cloud astro-item-icon moon" style="color:#94a3b8;"></i>
+              <div class="astro-time-box">
+                <span class="astro-label">Moonset</span>
+                <span id="val-moonset" class="astro-val">--</span>
+              </div>
+            </div>
+          </div>
+
+          <div style="border-top:1px solid var(--card-border); padding-top:1rem; margin-top:1rem; text-align:center; font-size:0.8rem; color:var(--text-secondary);">
+            Coordinates: Lat: 13.626° N, Lon: 78.438° E | Elevation: 695m
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Hourly Forecast Section -->
+    <section id="forecast-section" class="forecast-section">
+      <h2 class="section-title"><i class="fa-regular fa-clock"></i> <span data-lang-key="hourlyForecast">Hourly Forecast</span></h2>
+      <div id="hourly-scroll-container" class="hourly-scroll-container">
+        <!-- Cards loaded dynamically -->
+      </div>
+    </section>
+
+    <!-- Detailed Weekly Forecast Section -->
+    <section class="forecast-section">
+      <h2 class="section-title"><i class="fa-regular fa-calendar-days"></i> <span data-lang-key="weeklyForecast">7-Day Detailed Forecast</span></h2>
+      <div id="weekly-forecast-grid" class="weekly-forecast-grid">
+        <!-- Cards loaded dynamically -->
+      </div>
+    </section>
+
+    <!-- Today's Highlights Section -->
+    <section class="highlights-section">
+      <h2 class="section-title"><i class="fa-solid fa-sliders"></i> <span data-lang-key="highlightsTitle">Today's Highlights</span></h2>
+      <div class="highlights-grid">
+        
+        <!-- Highlights statistics cards (9 total) -->
+        <div class="glass-card highlight-card">
+          <div class="highlight-card-header">
+            <span data-lang-key="humidity">Humidity</span>
+            <i class="fa-solid fa-droplet"></i>
+          </div>
+          <span id="val-humidity" class="highlight-value">--</span>
+          <span class="highlight-sub">Optimal atmospheric moisture levels.</span>
+        </div>
+
+        <div class="glass-card highlight-card">
+          <div class="highlight-card-header">
+            <span data-lang-key="wind">Wind Speed</span>
+            <i class="fa-solid fa-wind"></i>
+          </div>
+          <span id="val-wind" class="highlight-value">--</span>
+          <span class="highlight-sub">Directional gusts and air currents.</span>
+        </div>
+
+        <div class="glass-card highlight-card">
+          <div class="highlight-card-header">
+            <span data-lang-key="uvIndex">UV Index</span>
+            <i class="fa-solid fa-sun"></i>
+          </div>
+          <span id="val-uv" class="highlight-value">--</span>
+          <span class="highlight-sub">Solar radiation exposure level.</span>
+        </div>
+
+        <div class="glass-card highlight-card">
+          <div class="highlight-card-header">
+            <span data-lang-key="visibility">Visibility</span>
+            <i class="fa-solid fa-eye"></i>
+          </div>
+          <span id="val-visibility" class="highlight-value">--</span>
+          <span class="highlight-sub">Clarity of sky view distance.</span>
+        </div>
+
+        <div class="glass-card highlight-card">
+          <div class="highlight-card-header">
+            <span data-lang-key="pressure">Barometric Pressure</span>
+            <i class="fa-solid fa-gauge"></i>
+          </div>
+          <span id="val-pressure" class="highlight-value">--</span>
+          <span class="highlight-sub">Atmospheric pressure levels.</span>
+        </div>
+
+        <div class="glass-card highlight-card">
+          <div class="highlight-card-header">
+            <span data-lang-key="cloudCover">Cloud Cover</span>
+            <i class="fa-solid fa-cloud"></i>
+          </div>
+          <span id="val-cloud" class="highlight-value">--</span>
+          <span class="highlight-sub">Percentage of total sky blockage.</span>
+        </div>
+
+        <div class="glass-card highlight-card">
+          <div class="highlight-card-header">
+            <span data-lang-key="feelsLike">Feels Like</span>
+            <i class="fa-solid fa-temperature-half"></i>
+          </div>
+          <span id="val-feels" class="highlight-value">--</span>
+          <span class="highlight-sub">Perceived temperature indicators.</span>
+        </div>
+
+        <div class="glass-card highlight-card">
+          <div class="highlight-card-header">
+            <span data-lang-key="rainChance">Rain Probability</span>
+            <i class="fa-solid fa-cloud-showers-water"></i>
+          </div>
+          <span id="val-pop" class="highlight-value">--</span>
+          <span class="highlight-sub">Expected chance of precipitation.</span>
+        </div>
+
+        <div class="glass-card highlight-card">
+          <div class="highlight-card-header">
+            <span data-lang-key="moonPhase">Moon Phase</span>
+            <i class="fa-solid fa-moon"></i>
+          </div>
+          <span id="val-moon" class="highlight-value" style="font-size: 1.5rem; line-height:2.2;">--</span>
+          <span class="highlight-sub">Current lunar cycle phase.</span>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- Air Quality Index Section -->
+    <section id="air-quality-section" class="forecast-section">
+      <h2 class="section-title"><i class="fa-solid fa-wind-warning"></i> <span data-lang-key="aqiTitle">Air Quality Index (AQI)</span></h2>
+      
+      <div class="glass-card" style="display:grid; grid-template-columns: 1fr 2fr; gap:2rem; align-items:center;">
+        
+        <!-- Circular gauge and status -->
+        <div class="aqi-container">
+          <div class="aqi-gauge-wrapper">
+            <div id="aqi-gauge" class="aqi-gauge-circle">
+              <div class="aqi-gauge-inner">
+                <span id="aqi-value" class="aqi-val-text">--</span>
+                <span class="aqi-label-text">AQI</span>
+              </div>
+            </div>
+          </div>
+          <div style="display:flex; flex-direction:column; gap:0.2rem;">
+            <span id="aqi-label" style="font-weight:700; font-size:1.2rem;">Good</span>
+            <p id="aqi-recommendation" style="font-size:0.8rem; color:var(--text-secondary); max-width:300px; line-height:1.4;">
+              Air quality is satisfactory.
+            </p>
+          </div>
+        </div>
+
+        <!-- Chemical Pollutant grids -->
+        <div class="aqi-details-list">
+          <div class="aqi-pollutant">
+            <span class="aqi-pollutant-name">PM2.5</span>
+            <span id="val-pm25" class="aqi-pollutant-val">--</span>
+            <span style="font-size: 0.6rem; color:var(--text-muted);">µg/m³</span>
+          </div>
+          <div class="aqi-pollutant">
+            <span class="aqi-pollutant-name">PM10</span>
+            <span id="val-pm10" class="aqi-pollutant-val">--</span>
+            <span style="font-size: 0.6rem; color:var(--text-muted);">µg/m³</span>
+          </div>
+          <div class="aqi-pollutant">
+            <span class="aqi-pollutant-name">CO</span>
+            <span id="val-co" class="aqi-pollutant-val">--</span>
+            <span style="font-size: 0.6rem; color:var(--text-muted);">µg/m³</span>
+          </div>
+          <div class="aqi-pollutant">
+            <span class="aqi-pollutant-name">NO₂</span>
+            <span id="val-no2" class="aqi-pollutant-val">--</span>
+            <span style="font-size: 0.6rem; color:var(--text-muted);">µg/m³</span>
+          </div>
+          <div class="aqi-pollutant">
+            <span class="aqi-pollutant-name">SO₂</span>
+            <span id="val-so2" class="aqi-pollutant-val">--</span>
+            <span style="font-size: 0.6rem; color:var(--text-muted);">µg/m³</span>
+          </div>
+          <div class="aqi-pollutant">
+            <span class="aqi-pollutant-name">O₃</span>
+            <span id="val-o3" class="aqi-pollutant-val">--</span>
+            <span style="font-size: 0.6rem; color:var(--text-muted);">µg/m³</span>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- Maps & Analytics Sections -->
+    <section id="analytics-section" class="analytics-grid">
+      
+      <!-- Interactive Leaflet map card -->
+      <div class="glass-card map-card">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1.5rem;">
+          <h2 class="section-title" style="margin-bottom:0;"><i class="fa-solid fa-map-location-dot"></i> Live Weather Maps</h2>
+          <div class="map-controls">
+            <button class="map-btn active" data-layer="radar">Weather Radar</button>
+            <button class="map-btn" data-layer="terrain">Satellite View</button>
+          </div>
+        </div>
+        <div id="leaflet-weather-map" class="map-container"></div>
+      </div>
+
+      <!-- Chart.js Trends Visualization card -->
+      <div class="glass-card chart-card">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1.5rem;">
+          <h2 class="section-title" style="margin-bottom:0;"><i class="fa-solid fa-chart-line"></i> Climate Analytics</h2>
+          <div class="map-controls">
+            <button class="chart-btn active" data-chart="hourly-temp">Hourly Temp</button>
+            <button class="chart-btn" data-chart="weekly-temp">Weekly Trends</button>
+            <button class="chart-btn" data-chart="humidity-wind">Humidity/Wind</button>
+            <button class="chart-btn" data-chart="pressure">Pressure Curve</button>
+          </div>
+        </div>
+        <div class="chart-container">
+          <canvas id="weather-trend-chart"></canvas>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- About Angallu Village Section -->
+    <section id="about-section" class="about-section">
+      <h2 class="section-title"><i class="fa-solid fa-circle-info"></i> <span data-lang-key="aboutTitle">About Angallu Village & Madanapalle</span></h2>
+      <div class="glass-card about-grid">
+        <div class="about-text">
+          <h3>Geographic Location & Microclimate Overview</h3>
+          <p>
+            Angallu is a prominent educational and agricultural village located near Madanapalle (approx. 10 km) in the Annamayya District of Andhra Pradesh, India. Siting at an altitude of approximately 695 meters (2,280 ft) above sea level, it enjoys a relatively moderate climate compared to the scorching arid Rayalaseema plains.
+          </p>
+          <p>
+            The village is nestled near the Eastern Ghats, producing a tropical wet-and-dry microclimate. In summer (March to May), the warm dry climate is mitigated by strong nocturnal winds blowing from the surrounding mountains, while winters are exceptionally cool and pleasant.
+          </p>
+          <div class="climate-stats-list">
+            <div class="climate-stat-box">
+              <span class="climate-stat-num">38°C / 14°C</span>
+              <span class="climate-stat-lbl">Avg Summer Max / Winter Min</span>
+            </div>
+            <div class="climate-stat-box">
+              <span class="climate-stat-num">745 mm</span>
+              <span class="climate-stat-lbl">Average Annual Precipitation</span>
+            </div>
+            <div class="climate-stat-box">
+              <span class="climate-stat-num">SW & NE</span>
+              <span class="climate-stat-lbl">Monsoons Providing Rainfall</span>
+            </div>
+            <div class="climate-stat-box">
+              <span class="climate-stat-num">Horsley Hills</span>
+              <span class="climate-stat-lbl">Near Ooty of Andhra Pradesh</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="about-visual">
+          <img src="https://images.unsplash.com/photo-1504608524841-42fe6f032b4b?auto=format&fit=crop&w=800&q=80" alt="Madanapalle Horsley Hills Nature Landscape" class="about-img">
+          <div class="about-overlay">
+            <h4 style="font-weight:600; font-size:1.1rem; color:#fff;">Agricultural Core</h4>
+            <p style="font-size:0.8rem; color:var(--text-secondary); margin-bottom:0;">
+              The region is globally recognized for tomato cultivation and groundnut agriculture, highly dependent on precise monsoon forecasts.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Contact Section -->
+    <section id="contact-section" class="contact-section">
+      <h2 class="section-title"><i class="fa-solid fa-envelope"></i> <span data-lang-key="contactTitle">Get in Touch</span></h2>
+      <div class="glass-card contact-layout">
+        
+        <!-- Info Panel -->
+        <div class="contact-info-panel">
+          <p style="color:var(--text-secondary); font-size:0.95rem; line-height:1.5;">
+            Have questions about microclimate reports, integrations for farmers, or village statistics? Reach out to our local meteorological team!
+          </p>
+          <div class="contact-detail">
+            <div class="contact-icon"><i class="fa-solid fa-map-location-dot"></i></div>
+            <div>
+              <h5 style="font-size:0.9rem; font-weight:600;">Main Station Address</h5>
+              <p style="font-size:0.8rem; color:var(--text-secondary);">Angallu Village, Madanapalle Mandal, Annamayya Dist, AP, India</p>
+            </div>
+          </div>
+          <div class="contact-detail">
+            <div class="contact-icon"><i class="fa-solid fa-headset"></i></div>
+            <div>
+              <h5 style="font-size:0.9rem; font-weight:600;">Support Desk</h5>
+              <p style="font-size:0.8rem; color:var(--text-secondary);">support@chotaforecasting.in | +91 877 223 4455</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Form panel -->
+        <form class="contact-form" onsubmit="event.preventDefault(); alert('Message sent successfully! Our meteorologists will respond soon.'); this.reset();">
+          <div class="form-group">
+            <label style="font-size:0.8rem; font-weight:500;">First Name</label>
+            <input type="text" class="form-input" placeholder="Chethan" required>
+          </div>
+          <div class="form-group">
+            <label style="font-size:0.8rem; font-weight:500;">Email Address</label>
+            <input type="email" class="form-input" placeholder="chethan@example.com" required>
+          </div>
+          <div class="form-group full-width">
+            <label style="font-size:0.8rem; font-weight:500;">Subject Topic</label>
+            <input type="text" class="form-input" placeholder="Inquiry about local monsoonal trends" required>
+          </div>
+          <div class="form-group full-width">
+            <label style="font-size:0.8rem; font-weight:500;">Detailed Message</label>
+            <textarea class="form-textarea" placeholder="Type your query regarding meteorological readings..." required></textarea>
+          </div>
+          <div class="form-group full-width">
+            <button type="submit" class="submit-btn"><i class="fa-regular fa-paper-plane"></i> Send Meteorological Inquiry</button>
+          </div>
+        </form>
+
+      </div>
+    </section>
+
+  </main>
+
+  <!-- PWA Install Banner Overlay -->
+  <div id="pwa-banner" class="pwa-banner">
+    <i class="fa-solid fa-cloud-arrow-down" style="font-size: 2.2rem; color:var(--accent);"></i>
+    <div class="pwa-banner-text">
+      <div class="pwa-banner-title">Install CHOTA Forecasting</div>
+      <div class="pwa-banner-desc">Save offline, load immediately from your app launcher.</div>
+    </div>
+    <div class="pwa-actions">
+      <button id="pwa-btn-install" class="pwa-btn pwa-btn-install">Install</button>
+      <button id="pwa-btn-close" class="pwa-btn pwa-btn-close">Not Now</button>
+    </div>
+  </div>
+
+  <!-- Favorites Side Drawer Menu -->
+  <div id="favorites-drawer" class="drawer">
+    <div class="drawer-header">
+      <h3 style="font-size:1.3rem; font-weight:600;"><i class="fa-solid fa-heart" style="color:#ff4757; margin-right:0.5rem;"></i> <span data-lang-key="favTitle">Favorite Locations</span></h3>
+      <button id="drawer-close-btn" class="drawer-close"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <ul id="favorites-list" class="favorites-list">
+      <!-- Favorites loaded dynamically -->
+    </ul>
+  </div>
+
+  <!-- Footer elements -->
+  <footer>
+    <div class="glass-container footer-grid">
+      <div class="footer-brand">
+        <a href="#" class="logo">
+          <i class="fa-solid fa-cloud-sun-rain logo-icon" style="font-size:1.8rem;"></i>
+          <span class="brand-name" style="font-size:1.3rem;">CHOTA Forecasting</span>
+        </a>
+        <p>
+          World-class local meteorological indexing for villages, empowering farmers, educators, and communities with hyper-local atmospheric forecasts.
+        </p>
+      </div>
+
+      <div class="footer-links">
+        <h4>Navigation</h4>
+        <ul>
+          <li><a href="#">Home Dashboard</a></li>
+          <li><a href="#forecast-section">Weather Forecasts</a></li>
+          <li><a href="#analytics-section">Live Radar Maps</a></li>
+          <li><a href="#air-quality-section">Air Quality Index</a></li>
+        </ul>
+      </div>
+
+      <div class="footer-links">
+        <h4>Connect With Us</h4>
+        <ul>
+          <li><a href="#about-section">About Rayalaseema Climate</a></li>
+          <li><a href="#contact-section">Send Meteorological Queries</a></li>
+          <li><a href="#">Terms & Privacy Policies</a></li>
+        </ul>
+        <div class="social-links">
+          <a href="#" class="btn-icon" style="width:32px; height:32px; font-size:0.9rem;" title="Facebook"><i class="fa-brands fa-facebook-f"></i></a>
+          <a href="#" class="btn-icon" style="width:32px; height:32px; font-size:0.9rem;" title="Twitter"><i class="fa-brands fa-twitter"></i></a>
+          <a href="#" class="btn-icon" style="width:32px; height:32px; font-size:0.9rem;" title="Linkedin"><i class="fa-brands fa-linkedin-in"></i></a>
+        </div>
+      </div>
+    </div>
+
+    <div class="glass-container footer-bottom">
+      <p>© 2026 CHOTA Forecasting. Built with ♥ in Angallu, Madanapalle. All rights reserved.</p>
+      <p>Powered by WeatherAPI, RainViewer, Leaflet & Chart.js</p>
+    </div>
+  </footer>
+
+  <!-- CDNs for Maps, Charts, and PDF generator -->
+  <!-- Leaflet Map JS -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  
+  <!-- Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <!-- html2pdf.js Bundle CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js" integrity="sha512-GsLlZN/3F2ErC5aVVMQGP3UM5Y79JEK3axbRYgDRClJfemVTOVe985LHNLDsnDbWQVVRVyE9fkoqMBT9s5PQmA==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+
+  <!-- Modular Meteorological Scripts -->
+  <script src="js/api.js"></script>
+  <script src="js/weather-effects.js"></script>
+  <script src="js/charts.js"></script>
+  <script src="js/map.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
